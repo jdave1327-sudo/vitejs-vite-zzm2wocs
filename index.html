@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baz Pinochio 2026</title>
+    
+    <!-- Tailwind CSS pour les styles -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configuration Tailwind pour forcer le mode sombre via nos boutons -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class', // C'est cette ligne qui répare le mode sombre !
+            theme: {
+                extend: {}
+            }
+        }
+    </script>
+
+    <!-- Babel pour compiler le JSX directement dans le navigateur -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Styles globaux personnalisés (Scrollbars, Animations) -->
+    <style>
+        :root {
+            --theme-primary: #0f172a;
+            --theme-bg: #f8fafc;
+            --theme-accent: #3b82f6;
+        }
+        
+        /* Cacher la barre de défilement tout en gardant la fonctionnalité */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        /* Padding sécurisé pour mobile */
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        
+        /* Animations de base */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+    </style>
+
+    <!-- Map d'importation pour gérer les imports React, Firebase et Lucide comme un module Node -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.344.0?deps=react@18.2.0",
+            "firebase/app": "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js",
+            "firebase/auth": "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js",
+            "firebase/firestore": "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- Script principal de l'application React -->
+    <script type="text/babel" data-type="module">
+import React, { useState, useEffect, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { initializeApp } from 'firebase/app';
+import { 
+  getAuth, onAuthStateChanged, signInAnonymously, signInWithCustomToken 
+} from 'firebase/auth';
+import { 
+  getFirestore, collection, onSnapshot, doc, setDoc, addDoc, deleteDoc, updateDoc
+} from 'firebase/firestore';
+import { 
+  BookOpen, CheckSquare, Layers, Users, Settings, PlusCircle,
+  Stethoscope, Trash2, Award, ChevronRight, ChevronDown, 
+  FolderTree, XCircle, FileText, LogOut, ShieldAlert, CheckCircle2, 
+  ShieldCheck, Ban, ArrowRight, Activity, AlertTriangle, Moon, Sun, 
+  Search, Printer, History, Eye, EyeOff, MessageSquare, HeartPulse, 
+  Trophy, Crown, Star, PauseCircle, Send, PlayCircle, Link as LinkIcon, 
+  Shield, PenTool, Phone, Mail, Zap, Palette, FileJson, GraduationCap,
+  Flame, Flag, Maximize, Minimize, Type, Camera, Target, Menu, Home,
+  Book, MessagesSquare, BarChart3, User, ChevronLeft, ShoppingBag, Sparkles, Gift, X, FolderPlus, FilePlus
+} from 'lucide-react';
+
+// --- INITIALISATION FIREBASE ---
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCCh1Vs9xW4ntMAaYCKEXp4uZbB1PGZlug",
+  authDomain: "baz-pinochio-2.firebaseapp.com",
+  projectId: "baz-pinochio-2",
+  storageBucket: "baz-pinochio-2.firebasestorage.app",
+  messagingSenderId: "1040633984748",
+  appId: "1:1040633984748:web:c2b0fe906b3706a63dd7c9",
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'baz-pinochio-v5';
+
+const UNIVERSITIES = [
+  'Université Notre Dame d\'Haïti (UNDH)', 'Université de la Fondation Dr Aristide (UNIFA)', 
+  'Université d\'État d\'Haïti (UEH)', 'Université Quisqueya (UNIQ)', 'Université Lumière'
+];
+
+const THEMES = [
+  { id: 'default', name: 'Classique', primary: '#0f172a', bg: '#f8fafc', accent: '#3b82f6' },
+  { id: 'white', name: 'Blanc Pur', primary: '#1e293b', bg: '#ffffff', accent: '#94a3b8' }, 
+  { id: 'medical', name: 'Saphir', primary: '#0369a1', bg: '#f0f9ff', accent: '#0ea5e9' },
+  { id: 'emerald', name: 'Émeraude', primary: '#047857', bg: '#ecfdf5', accent: '#10b981' },
+  { id: 'ruby', name: 'Rubis', primary: '#be123c', bg: '#fff1f2', accent: '#f43f5e' },
+  { id: 'royal', name: 'Violet', primary: '#6d28d9', bg: '#f5f3ff', accent: '#8b5cf6' }
+];
+
+const DEFAULT_STRUCTURE = {
+  logoUrl: '', years: ['Première Année', 'Deuxième Année', 'Troisième Année'],
+  subjects: { 'Première Année': ['Anatomie'], 'Deuxième Année': ['Sémiologie'], 'Troisième Année': [] },
+  courses: { 'Anatomie': ['Ostéologie'], 'Sémiologie': ['Examen Clinique'] },
+  sections: [
+    { id: 'notes', name: 'Cours', type: 'text' },
+    { id: 'flashcards', name: 'Cartes', type: 'flashcard' },
+    { id: 'qcm', name: 'Quiz', type: 'qcm' }
+  ],
+  launchTimestamp: Date.now(),
+  isMaintenanceMode: false, hideLeaderboard: false, hideComments: false,
+  globalAnnouncement: '', theme: 'default'
+};
+
+const SHOP_ITEMS = [
+  { id: 'streak_freeze', name: "Gel de Série (1 Charge)", desc: "Protège automatiquement votre série en cas d'oubli.", price: 500, durationDays: 0, icon: Flame, color: 'text-amber-500', bg: 'bg-amber-100' },
+  { id: 'badge_star', name: "Étoile d'Excellence (7 Jours)", desc: "Une étoile dorée prestigieuse sur le classement.", price: 1000, durationDays: 7, icon: Star, color: 'text-yellow-500', bg: 'bg-yellow-100' },
+  { id: 'vip_name', name: "Pseudo VIP Or (30 Jours)", desc: "Votre pseudo brillera en Or dans la discussion.", price: 3000, durationDays: 30, icon: Sparkles, color: 'text-fuchsia-500', bg: 'bg-fuchsia-100' }
+];
+
+const getRank = (points) => {
+  if (points >= 10000) return { title: 'Maître', color: 'text-fuchsia-500', bg: 'bg-fuchsia-100', icon: Crown };
+  if (points >= 5000) return { title: 'Légende', color: 'text-rose-500', bg: 'bg-rose-100', icon: Star };
+  if (points >= 2000) return { title: 'Expert', color: 'text-amber-500', bg: 'bg-amber-100', icon: Trophy };
+  if (points >= 500) return { title: 'Avancé', color: 'text-emerald-500', bg: 'bg-emerald-100', icon: Award };
+  if (points >= 100) return { title: 'Initié', color: 'text-sky-500', bg: 'bg-sky-100', icon: BookOpen };
+  return { title: 'Novice', color: 'text-slate-500', bg: 'bg-slate-100', icon: Activity };
+};
+
+const hasActiveItem = (userObj, itemId) => {
+  if (!userObj || !userObj.inventory) return false;
+  const val = userObj.inventory[itemId];
+  if (!val) return false;
+  if (typeof val === 'boolean') return val; 
+  return val > Date.now(); 
+};
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [dbUser, setDbUser] = useState(null);
+  const [isInitializing, setIsInitializing] = useState(true);
+  
+  // Data
+  const [dbUsers, setDbUsers] = useState([]);
+  const [content, setContent] = useState([]); 
+  const [comments, setComments] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [structure, setStructure] = useState(DEFAULT_STRUCTURE);
+  
+  // Auth UI
+  const [isLoginView, setIsLoginView] = useState(true);
+  const [authForm, setAuthForm] = useState({ email: '', password: '', name: '', studyYear: 'Première Année', faculty: 'Médecine', university: '', customUniversity: '', rememberMe: true });
+  const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [showManifesto, setShowManifesto] = useState(false);
+  const [tempAuthCreds, setTempAuthCreds] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // App UI & Preferences
+  const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem('baz_theme_mode') === 'dark');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentTab, setCurrentTab] = useState('home'); 
+  const [activeTab, setActiveTab] = useState('notes'); 
+  const [viewRole, setViewRole] = useState(null); 
+  const [isFocusMode, setIsFocusMode] = useState(false);
+  const [fontSize, setFontSize] = useState(16); 
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  
+  // Navigation Explore
+  const [navState, setNavState] = useState('years'); 
+  const [activeYear, setActiveYear] = useState('');
+  const [activeSubject, setActiveSubject] = useState('');
+  const [activeCourse, setActiveCourse] = useState('');
+  
+  // Navigation Sidebar 
+  const [expandedYear, setExpandedYear] = useState('');
+  const [expandedSubject, setExpandedSubject] = useState('');
+
+  // Admin & Modals
+  const [adminTab, setAdminTab] = useState('content'); 
+  
+  // Nouveaux états de ciblage pour l'Éditeur de Cours 
+  const [adminYear, setAdminYear] = useState('');
+  const [adminSubject, setAdminSubject] = useState('');
+  const [adminCourse, setAdminCourse] = useState('');
+  
+  // États pour l'ajout de nouvelles matières et cours
+  const [newSubj, setNewSubj] = useState({ year: '', name: '' });
+  const [newCrs, setNewCrs] = useState({ subject: '', name: '' });
+
+  const [editorForm, setEditorForm] = useState({ text: '', question: '', answer: '', options: '', correctOption: '' });
+  const [newSectionType, setNewSectionType] = useState('text');
+  const [bulkText, setBulkText] = useState('');
+  const [isBulkMode, setIsBulkMode] = useState(false);
+  const [showShop, setShowShop] = useState(false);
+  const [formData, setFormData] = useState({ answer: '' }); 
+
+  // Utils
+  const [toasts, setToasts] = useState([]);
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null });
+  const [reportDialog, setReportDialog] = useState(null);
+  const [reportMessage, setReportMessage] = useState('');
+  const [personalNote, setPersonalNote] = useState('');
+  const fileInputRef = useRef(null);
+
+  const addToast = (message, type = 'success') => {
+    const id = Date.now(); setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3000);
+  };
+  const askConfirm = (message, onConfirm) => setConfirmDialog({ isOpen: true, message, onConfirm });
+
+  // Rôles Définis
+  const actualRole = dbUser?.role || 'member';
+  const currentRole = viewRole || actualRole; 
+  const isProprietaire = actualRole === 'superadmin';
+  const isCoOwner = actualRole === 'co_owner';
+  const isBoss = isProprietaire || isCoOwner; 
+  const isEditor = currentRole === 'editor' || isBoss; 
+  const isBanned = dbUser?.status === 'banned';
+
+  // Privilèges Éditeurs
+  const canEditCurrentYear = isBoss || (isEditor && activeYear === dbUser?.studyYear);
+  const canEditAdminCourse = isBoss || (isEditor && adminYear === dbUser?.studyYear); 
+
+  const displayPoints = isProprietaire ? '∞' : (dbUser?.points || 0);
+
+  // --- EFFETS ---
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+        else await signInAnonymously(auth);
+      } catch (e) { try { await signInAnonymously(auth); } catch(err) {} }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, setUser);
+    return () => unsubscribe();
+  }, []);
+
+  // Correction Mode Sombre
+  useEffect(() => {
+    localStorage.setItem('baz_theme_mode', isDarkMode ? 'dark' : 'light');
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
+
+  useEffect(() => {
+    if (!user) return;
+    const unsubStructure = onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'structure'), (docSnap) => {
+      if (docSnap.exists()) {
+          const data = docSnap.data();
+          // Assurons-nous que tous les champs existent pour éviter les crashs
+          setStructure({
+              ...DEFAULT_STRUCTURE,
+              ...data,
+              subjects: data.subjects || DEFAULT_STRUCTURE.subjects,
+              courses: data.courses || DEFAULT_STRUCTURE.courses
+          });
+      } else {
+          setStructure(DEFAULT_STRUCTURE);
+      }
+    });
+    const unsubContent = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'content'), (snap) => {
+      const items = []; snap.forEach(d => items.push({ id: d.id, ...d.data() })); setContent(items);
+    });
+    const unsubComments = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'comments'), (snap) => {
+      const items = []; snap.forEach(d => items.push({ id: d.id, ...d.data() })); setComments(items.sort((a,b)=>(a.createdAt || 0)-(b.createdAt || 0)));
+    });
+    const unsubReports = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'reports'), (snap) => {
+      const items = []; snap.forEach(d => items.push({ id: d.id, ...d.data() })); setReports(items.sort((a,b)=>(b.createdAt || 0)-(a.createdAt || 0)));
+    });
+    const unsubUsers = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'users'), (snap) => {
+      const usersList = []; snap.forEach(d => usersList.push({ id: d.id, ...d.data() }));
+      setDbUsers(usersList);
+      setDbUser(curr => {
+        const savedId = localStorage.getItem('baz_auth_id') || sessionStorage.getItem('baz_auth_id');
+        if (!curr && savedId) {
+           const found = usersList.find(u => u.id === savedId);
+           setIsInitializing(false); return found || null;
+        }
+        setIsInitializing(false);
+        return curr ? usersList.find(u => u.id === curr.id) || null : null;
+      });
+    });
+    return () => { unsubContent(); unsubStructure(); unsubUsers(); unsubComments(); unsubReports(); };
+  }, [user]);
+
+  // Streak & Points
+  useEffect(() => {
+    if (!dbUser || isBoss || isBanned) return;
+    const now = new Date();
+    const todayStr = now.toDateString();
+    const lastStreakDate = dbUser.streak?.lastActive ? new Date(dbUser.streak.lastActive).toDateString() : '';
+    
+    if (todayStr !== lastStreakDate) {
+        let newCount = dbUser.streak?.count || 0;
+        const yesterday = new Date(); yesterday.setDate(now.getDate() - 1);
+        
+        if (lastStreakDate === yesterday.toDateString()) {
+            newCount += 1; 
+        } else if (lastStreakDate) {
+            if (hasActiveItem(dbUser, 'streak_freeze')) {
+                newCount += 1;
+                addToast("❄️ Joker utilisé ! Votre série a été sauvée.", "success");
+                updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { 'inventory.streak_freeze': false }).catch(()=>{});
+            } else { newCount = 1; }
+        } else { newCount = 1; }
+        updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { streak: { count: newCount, lastActive: now.getTime() }, lastSeen: now.getTime() }).catch(()=>{});
+    }
+
+    const interval = setInterval(() => {
+      if (!isProprietaire) addPoints(1); 
+      updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { lastSeen: Date.now() }).catch(()=>{});
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [dbUser, isBoss, isBanned]);
+
+  useEffect(() => {
+    if (!dbUser || !activeCourse) return;
+    const unsub = onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'personalNotes', dbUser.id), (docSnap) => {
+      if (docSnap.exists()) setPersonalNote(docSnap.data()[activeCourse] || ''); else setPersonalNote('');
+    });
+    return () => unsub();
+  }, [dbUser, activeCourse]);
+
+  // --- AUTHENTIFICATION ---
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault(); setAuthError(''); setIsLoading(true);
+    if (isLoginView) {
+      const found = dbUsers.find(u => u.email.toLowerCase() === authForm.email.toLowerCase() && u.password === authForm.password);
+      if (found) {
+        if (authForm.rememberMe) localStorage.setItem('baz_auth_id', found.id);
+        else sessionStorage.setItem('baz_auth_id', found.id);
+        setDbUser(found);
+      } else setAuthError("Identifiants incorrects.");
+    } else {
+      if (authForm.password.length < 6) { setAuthError("Mot de passe : 6 caractères min."); setIsLoading(false); return; }
+      const finalUni = authForm.university === 'Autre' ? authForm.customUniversity : authForm.university;
+      if (!finalUni) { setAuthError("Veuillez renseigner votre université."); setIsLoading(false); return; }
+      if (dbUsers.find(u => u.email.toLowerCase() === authForm.email.toLowerCase())) { setAuthError("Cet email est déjà utilisé."); setIsLoading(false); return; }
+      setTempAuthCreds({ ...authForm, finalUni }); setShowManifesto(true); 
+    }
+    setIsLoading(false);
+  };
+
+  const acceptManifestoAndRegister = async () => {
+    setIsLoading(true);
+    const newUserRef = doc(collection(db, 'artifacts', appId, 'public', 'data', 'users'));
+    const isFirstUser = dbUsers.length === 0;
+    const newUser = {
+      id: newUserRef.id, name: tempAuthCreds.name.trim(), email: tempAuthCreds.email.toLowerCase(), password: tempAuthCreds.password,
+      studyYear: tempAuthCreds.studyYear, faculty: tempAuthCreds.faculty, university: tempAuthCreds.finalUni, avatarUrl: '',
+      role: isFirstUser ? 'superadmin' : 'member', status: 'active', joinedAt: Date.now(), lastSeen: Date.now(),
+      streak: { count: 1, lastActive: Date.now() }, points: 0, weeklyPoints: 0, scores: {}, completedCourses: [], inventory: {}, lastDailyReward: 0
+    };
+    try {
+      await setDoc(newUserRef, newUser);
+      if (tempAuthCreds.rememberMe) localStorage.setItem('baz_auth_id', newUser.id);
+      else sessionStorage.setItem('baz_auth_id', newUser.id);
+      setDbUser(newUser); setShowManifesto(false); setTempAuthCreds(null);
+    } catch (err) { 
+      setAuthError("Erreur de création: " + err.message); setShowManifesto(false); 
+    } finally { setIsLoading(false); }
+  };
+
+  const handleLogout = () => { localStorage.removeItem('baz_auth_id'); sessionStorage.removeItem('baz_auth_id'); setDbUser(null); setViewRole(null); setCurrentTab('home'); setNavState('years'); setShowShop(false); };
+
+  // --- ACTIONS GLOBALES & UTILS ---
+
+  const updateSettings = async (updates) => {
+      const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'structure');
+      await setDoc(docRef, { ...structure, ...updates }, { merge: true });
+  };
+
+  // NOUVELLES FONCTIONS D'AJOUT (Matières et Cours)
+  const handleAddSubject = async () => {
+      if(!newSubj.year || !newSubj.name.trim()) return;
+      const updatedSubjects = { ...structure.subjects };
+      if (!updatedSubjects[newSubj.year]) updatedSubjects[newSubj.year] = [];
+      
+      const subjectName = newSubj.name.trim();
+      if (!updatedSubjects[newSubj.year].includes(subjectName)) {
+          updatedSubjects[newSubj.year].push(subjectName);
+          try {
+              await updateSettings({ subjects: updatedSubjects });
+              addToast(`Matière "${subjectName}" ajoutée avec succès !`);
+              setNewSubj({ year: '', name: '' });
+          } catch(e) { addToast("Erreur lors de l'ajout.", "error"); }
+      } else { addToast("Cette matière existe déjà.", "error"); }
+  };
+
+  const handleAddCourse = async () => {
+      if(!newCrs.subject || !newCrs.name.trim()) return;
+      const updatedCourses = { ...structure.courses };
+      if (!updatedCourses[newCrs.subject]) updatedCourses[newCrs.subject] = [];
+      
+      const courseName = newCrs.name.trim();
+      if (!updatedCourses[newCrs.subject].includes(courseName)) {
+          updatedCourses[newCrs.subject].push(courseName);
+          try {
+              await updateSettings({ courses: updatedCourses });
+              addToast(`Cours "${courseName}" ajouté avec succès !`);
+              setNewCrs({ subject: '', name: '' });
+          } catch(e) { addToast("Erreur lors de l'ajout.", "error"); }
+      } else { addToast("Ce cours existe déjà.", "error"); }
+  };
+
+
+  const addPoints = async (amount) => {
+    if (!dbUser || isProprietaire) return; 
+    try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { points: (dbUser.points || 0) + amount, weeklyPoints: (dbUser.weeklyPoints || 0) + amount }); } catch(e) {}
+  };
+
+  const canClaimDaily = dbUser && (!dbUser.lastDailyReward || new Date(dbUser.lastDailyReward).toDateString() !== new Date().toDateString());
+  const claimDailyReward = async () => {
+     if (!canClaimDaily || isProprietaire) return;
+     const reward = Math.floor(Math.random() * 101) + 50; 
+     try {
+       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { points: (dbUser.points || 0) + reward, lastDailyReward: Date.now() });
+       addToast(`🎁 Vous avez trouvé ${reward} points dans le coffre !`, "success");
+     } catch(e) { addToast("Erreur lors de l'ouverture", "error"); }
+  };
+
+  const buyShopItem = async (item) => {
+    if (hasActiveItem(dbUser, item.id) && item.durationDays > 0) { addToast("Cet avantage est déjà actif !", "error"); return; }
+    if (hasActiveItem(dbUser, item.id) && item.durationDays === 0) { addToast("Vous avez déjà une charge en réserve !", "error"); return; }
+    if (!isProprietaire && (dbUser?.points || 0) < item.price) { addToast("Points insuffisants !", "error"); return; }
+    
+    try {
+       const newPoints = isProprietaire ? dbUser.points : (dbUser.points - item.price);
+       const newValue = item.durationDays === 0 ? true : Date.now() + (item.durationDays * 24 * 60 * 60 * 1000);
+       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { points: newPoints, [`inventory.${item.id}`]: newValue });
+       if (isProprietaire) addToast(`Acquis gratuitement (Privilège Boss) 👑`, "success");
+       else addToast(`Achat réussi : ${item.name} ! 🎉`, "success");
+    } catch(err) { addToast("Erreur lors de l'achat.", "error"); }
+  };
+
+  const handleAvatarUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file || !dbUser) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+            const size = 150; canvas.width = size; canvas.height = size;
+            const scale = Math.max(size/img.width, size/img.height);
+            const x = (size / scale - img.width) / 2; const y = (size / scale - img.height) / 2;
+            ctx.drawImage(img, x, y, img.width, img.height);
+            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.6);
+            updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { avatarUrl: compressedBase64 })
+              .then(() => addToast("Avatar mis à jour !")).catch(() => addToast("Erreur", "error"));
+        }; img.src = event.target.result;
+    }; reader.readAsDataURL(file);
+  };
+
+  const sendReport = async (e) => {
+    e.preventDefault();
+    if (!reportDialog || !reportMessage.trim()) return;
+    try {
+      await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'reports'), {
+        message: reportMessage, targetId: reportDialog.id, course: reportDialog.course || activeCourse,
+        status: 'pending', createdAt: Date.now(), reporterId: dbUser?.id, reporterName: dbUser?.name
+      });
+      addToast("Signalement envoyé avec succès ! L'équipe s'en occupe.", "success");
+      setReportDialog(null);
+      setReportMessage('');
+    } catch (err) {
+      addToast("Erreur lors de l'envoi du signalement.", "error");
+    }
+  };
+
+  const handlePublishContent = async (e) => {
+      e.preventDefault();
+      if (!adminCourse) { addToast("Veuillez sélectionner un cours cible en haut.", "error"); return; }
+      
+      const sectionDef = structure.sections.find(s => s.id === newSectionType);
+      if (!sectionDef) return;
+
+      const basePayload = {
+          year: adminYear, subject: adminSubject, course: adminCourse,
+          sectionId: newSectionType, sectionType: sectionDef.type,
+          authorId: dbUser?.id, authorName: dbUser?.name, createdAt: Date.now()
+      };
+
+      let finalPayload = {};
+      if (sectionDef.type === 'text') {
+          if (!editorForm.text.trim()) return;
+          finalPayload = { ...basePayload, text: editorForm.text };
+      } else if (sectionDef.type === 'flashcard') {
+          if (!editorForm.question.trim() || !editorForm.answer.trim()) return;
+          finalPayload = { ...basePayload, question: editorForm.question, answer: editorForm.answer };
+      } else if (sectionDef.type === 'qcm') {
+          if (!editorForm.question.trim() || !editorForm.options.trim() || editorForm.correctOption === '') return;
+          const opts = editorForm.options.split(',').map(o => o.trim());
+          finalPayload = { ...basePayload, question: editorForm.question, options: opts, correctOption: parseInt(editorForm.correctOption, 10) };
+      }
+
+      try {
+          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'content'), finalPayload);
+          addToast("Contenu publié avec succès !");
+          setEditorForm({ text: '', question: '', answer: '', options: '', correctOption: '' }); 
+      } catch (err) { addToast("Erreur lors de la publication.", "error"); }
+  };
+
+  const handleGlobalBack = () => {
+     if (currentTab === 'explore') {
+        if (navState === 'content') setNavState('courses');
+        else if (navState === 'courses') setNavState('subjects');
+        else if (navState === 'subjects') setNavState('years');
+        else setCurrentTab('home');
+     } else {
+        setCurrentTab('home');
+     }
+  };
+
+  const navigateToTab = (tab, targetNavState = null) => {
+     setCurrentTab(tab); 
+     if (targetNavState) setNavState(targetNavState);
+     setIsSidebarOpen(false); 
+  };
+
+  const selectCourse = (courseName) => {
+    setActiveCourse(courseName); setNavState('content'); setActiveTab(structure.sections[0]?.id || 'notes');
+  };
+
+  // --- RENDUS CONDITIONNELS & UI ---
+  const activeThemeObj = THEMES.find(t => t.id === structure.theme) || THEMES[0];
+  const themeVariables = { '--theme-primary': activeThemeObj.primary, '--theme-bg': activeThemeObj.bg, '--theme-accent': activeThemeObj.accent };
+
+  if (isInitializing) return <div className="min-h-[100dvh] flex items-center justify-center bg-slate-900"><HeartPulse className="animate-pulse w-16 h-16 text-white" /></div>;
+
+  if (structure.isMaintenanceMode && !isBoss) return (
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-6 text-center text-white" style={{backgroundColor: activeThemeObj.primary}}>
+      <PauseCircle className="w-20 h-20 mb-6 opacity-80" />
+      <h1 className="text-3xl font-serif font-extrabold mb-4">Site en Travaux</h1>
+      <p className="text-sm opacity-90 mb-8">Baz Pinochio est fermé pour maintenance. Accès Direction uniquement.</p>
+      <button onClick={handleLogout} className="px-6 py-3 bg-white/20 rounded-full font-bold">Déconnexion</button>
+    </div>
+  );
+
+  if (isBanned) return <div className="min-h-[100dvh] bg-slate-900 flex flex-col items-center justify-center p-6 text-center text-white"><ShieldAlert className="w-16 h-16 text-rose-500 mb-4"/><h1 className="text-2xl font-bold mb-6">Accès Révoqué</h1><button onClick={handleLogout} className="px-6 py-2 bg-slate-800 rounded-full">Quitter</button></div>;
+
+  if (showManifesto) return (
+    <div className="min-h-[100dvh] bg-slate-900 text-white flex items-center justify-center p-6">
+      <div className="z-10 max-w-2xl bg-slate-800/80 backdrop-blur-md p-10 rounded-3xl border border-slate-700 text-center shadow-2xl">
+        <h1 className="text-4xl font-serif font-extrabold mb-8 text-amber-400">Bienvenue chez Baz Pinochio ! 🚀</h1>
+        <p className="font-sans text-lg leading-relaxed text-slate-300 text-justify mb-6">La réussite est collective. Partageons nos notes, signalons les erreurs, et entraidons-nous pour atteindre le sommet.</p>
+        <button onClick={acceptManifestoAndRegister} disabled={isLoading} className="px-8 py-4 rounded-xl font-bold bg-amber-600 hover:bg-amber-500 text-white w-full disabled:opacity-50">
+          {isLoading ? 'Création du profil en cours...' : "J'accepte et je rejoins l'équipe"}
+        </button>
+      </div>
+    </div>
+  );
+
+  if (!dbUser) return (
+    <div className="min-h-[100dvh] flex flex-col p-6" style={{backgroundColor: activeThemeObj.bg}}>
+      <div className="flex-1 flex flex-col justify-center max-w-sm mx-auto w-full">
+        <div className="w-16 h-16 mx-auto mb-4 text-white rounded-full flex items-center justify-center shadow-lg" style={{backgroundColor: activeThemeObj.primary}}><Stethoscope className="w-8 h-8"/></div>
+        <h1 className="text-3xl font-serif font-extrabold text-slate-900 text-center">Baz Pinochio</h1>
+        <p className="text-[10px] tracking-widest text-slate-500 mb-8 font-bold uppercase text-center">Noblesse Oblige</p>
+        
+        <div className="bg-white p-6 rounded-3xl shadow-xl border border-slate-100">
+          <form onSubmit={handleAuthSubmit} className="space-y-4">
+            {!isLoginView && (
+              <>
+                <input type="text" placeholder="Nom Complet" required value={authForm.name} onChange={e=>setAuthForm({...authForm, name: e.target.value})} className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm" />
+                <div className="flex gap-2">
+                  <select value={authForm.studyYear} onChange={e=>setAuthForm({...authForm, studyYear: e.target.value})} className="w-1/2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"><option value="Première Année">1ère Année</option><option value="Deuxième Année">2ème Année</option><option value="Troisième Année">3ème Année</option></select>
+                  <select value={authForm.faculty} onChange={e=>setAuthForm({...authForm, faculty: e.target.value})} className="w-1/2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"><option value="Médecine">Médecine</option><option value="Pharmacie">Pharmacie</option></select>
+                </div>
+                <select required value={authForm.university} onChange={e=>setAuthForm({...authForm, university: e.target.value})} className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"><option value="">Université</option>{UNIVERSITIES.map(u => <option key={u} value={u}>{u}</option>)}<option value="Autre">Autre</option></select>
+                {authForm.university === 'Autre' && (
+                  <input type="text" placeholder="Précisez votre université" required value={authForm.customUniversity} onChange={e=>setAuthForm({...authForm, customUniversity: e.target.value})} className="w-full p-3.5 bg-amber-50 border border-amber-200 rounded-xl outline-none text-sm mt-2" />
+                )}
+              </>
+            )}
+            <input type="email" placeholder="Adresse E-mail" required value={authForm.email} onChange={e=>setAuthForm({...authForm, email: e.target.value})} className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm" />
+            
+            <div className="relative">
+              <input type={showPassword ? "text" : "password"} placeholder="Mot de passe" required value={authForm.password} onChange={e=>setAuthForm({...authForm, password: e.target.value})} className="w-full p-3.5 pr-12 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm" />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+            </div>
+            
+            <div className="flex items-center gap-2 pl-1">
+               <input type="checkbox" id="remember" checked={authForm.rememberMe} onChange={e=>setAuthForm({...authForm, rememberMe: e.target.checked})} className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+               <label htmlFor="remember" className="text-xs text-slate-500 font-medium">Se souvenir de moi</label>
+            </div>
+
+            {authError && <div className="text-rose-600 text-xs font-bold bg-rose-50 p-3 rounded-xl border border-rose-100">{authError}</div>}
+            <button type="submit" disabled={isLoading} className="w-full text-white font-bold py-3.5 rounded-xl shadow-md transition-transform active:scale-95 disabled:opacity-50" style={{backgroundColor: activeThemeObj.primary}}>
+              {isLoading ? 'Patientez...' : (isLoginView ? 'Connexion' : "S'inscrire")}
+            </button>
+          </form>
+          <div className="mt-5 pt-5 border-t border-slate-100 text-center text-xs text-slate-500">
+            {isLoginView ? "Nouveau ?" : "Déjà un compte ?"} <button onClick={() => {setIsLoginView(!isLoginView); setAuthError('');}} className="font-bold text-slate-900 hover:underline ml-1">{isLoginView ? "Créer un compte" : "Se connecter"}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // --- VARIABLES APP & FILTRES ---
+  const rankedUsers = [...dbUsers]
+     .filter(u => u.role !== 'superadmin' && u.role !== 'co_owner')
+     .filter(u => isBoss ? true : u.studyYear === dbUser?.studyYear)
+     .sort((a,b) => (b.points || 0) - (a.points || 0));
+
+  let displayedContent = searchQuery.length > 2 ? content.filter(c => c.question?.toLowerCase().includes(searchQuery.toLowerCase()) || c.text?.toLowerCase().includes(searchQuery.toLowerCase()) || c.course?.toLowerCase().includes(searchQuery.toLowerCase())) : content.filter(c => c.year === activeYear && c.subject === activeSubject && c.course === activeCourse);
+  const sectionContent = displayedContent.filter(c => searchQuery.length > 2 ? true : c.sectionId === activeTab);
+  const activeSectionObj = structure.sections.find(s => s.id === activeTab) || structure.sections[0];
+  
+  // Filtrage L'Équipe
+  const founders = dbUsers.filter(u => u.role === 'superadmin' || u.role === 'co_owner');
+  const myEditors = dbUsers.filter(u => u.role === 'editor' && u.studyYear === dbUser?.studyYear);
+
+  const getSubjectProgress = (subject) => {
+    const allCoursesInSubject = structure.courses[subject] || [];
+    if (allCoursesInSubject.length === 0) return 0;
+    const completed = allCoursesInSubject.filter(c => dbUser.completedCourses?.includes(c)).length;
+    return Math.round((completed / allCoursesInSubject.length) * 100);
+  };
+
+  // --- RENDER APP (RESPONSIVE) ---
+  return (
+    <div className={`custom-theme-wrapper h-full text-slate-800 dark:text-slate-100 bg-[var(--theme-bg)] dark:bg-slate-900`} style={themeVariables}>
+      
+      {/* TOASTS */}
+      <div className="fixed top-4 left-4 right-4 md:left-auto md:w-96 z-[999] flex flex-col gap-2 pointer-events-none">
+        {toasts.map(t => (<div key={`toast-${t.id}`} className={`px-4 py-3 rounded-xl shadow-lg font-bold text-xs flex items-center gap-2 pointer-events-auto ${t.type === 'error' ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white border-l-4 border-[var(--theme-primary)]'}`}><CheckCircle2 className={`w-4 h-4 ${t.type==='error'?'text-rose-500':'text-[var(--theme-primary)]'}`}/>{t.message}</div>))}
+      </div>
+
+      {/* SHOP MODAL */}
+      {showShop && (
+        <div className="fixed inset-0 bg-white dark:bg-slate-900 z-[200] flex flex-col overflow-hidden animate-in fade-in md:items-center md:justify-center md:bg-black/60 md:p-6">
+          <div className="md:w-full md:max-w-xl md:rounded-3xl md:overflow-hidden md:shadow-2xl flex flex-col h-full md:h-auto bg-white dark:bg-slate-900">
+            <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0">
+               <div className="flex items-center gap-3"><ShoppingBag className="w-6 h-6 text-amber-500"/><h2 className="text-xl font-bold font-serif">Boutique</h2></div>
+               <button onClick={() => setShowShop(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500"><XCircle className="w-5 h-5"/></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-slate-50 dark:bg-slate-900/50">
+               <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 text-center">
+                  <p className="text-sm font-bold text-slate-500 uppercase tracking-widest mb-2">Solde Actuel</p>
+                  <div className="text-4xl font-black text-[var(--theme-primary)]">{displayPoints} <span className="text-lg">pts</span></div>
+                  {isProprietaire && <p className="text-[10px] text-amber-500 mt-2 font-bold uppercase">Privilège Chef Suprême : Tout est gratuit</p>}
+               </div>
+               <div className="space-y-4">
+                  {SHOP_ITEMS.map(item => {
+                     const isOwned = hasActiveItem(dbUser, item.id);
+                     const expireTime = dbUser?.inventory?.[item.id];
+                     const daysLeft = isOwned && item.durationDays > 0 ? Math.ceil((expireTime - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
+                     const Icon = item.icon;
+                     return (
+                       <div key={item.id} className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex gap-4 items-center">
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${item.bg} ${item.color}`}><Icon className="w-6 h-6"/></div>
+                          <div className="flex-1">
+                             <h3 className="font-bold text-sm leading-tight mb-1">{item.name}</h3>
+                             <p className="text-[10px] text-slate-500 leading-snug mb-1">{item.desc}</p>
+                             {isOwned && item.durationDays > 0 && <span className="text-[9px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Expire dans {daysLeft} jour(s)</span>}
+                          </div>
+                          <button onClick={() => buyShopItem(item)} disabled={isOwned} className={`px-4 py-2 text-xs font-bold rounded-lg shrink-0 transition-all ${isOwned ? 'bg-slate-100 text-slate-400 dark:bg-slate-700' : 'bg-slate-900 text-white shadow-md active:scale-95'}`}>
+                             {isOwned ? 'Possédé' : isProprietaire ? 'Gratuit' : `${item.price} pts`}
+                          </button>
+                       </div>
+                     );
+                  })}
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL SIGNALEMENT */}
+      {reportDialog && (
+        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+           <form onSubmit={sendReport} className="bg-white dark:bg-slate-800 p-8 rounded-3xl w-full max-w-md shadow-2xl">
+             <div className="flex items-center gap-3 text-rose-500 mb-4"><Flag className="w-6 h-6"/><h2 className="font-bold text-xl">Signaler une erreur</h2></div>
+             <p className="text-sm text-slate-500 mb-6">Aidez-nous à améliorer le site. Décrivez le problème :</p>
+             <textarea value={reportMessage} onChange={e=>setReportMessage(e.target.value)} autoFocus required placeholder="Ex: La vitamine C n'est pas liposoluble..." className="w-full h-32 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 outline-none focus:border-rose-400 mb-6" />
+             <div className="flex gap-3">
+               <button type="button" onClick={()=>setReportDialog(null)} className="flex-1 py-3 bg-slate-100 dark:bg-slate-700 font-bold rounded-xl text-slate-600 dark:text-slate-200">Annuler</button>
+               <button type="submit" className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl">Envoyer</button>
+             </div>
+           </form>
+        </div>
+      )}
+
+      {/* --- STRUCTURE PRINCIPALE RESPONSIVE --- */}
+      <div className="flex h-[100dvh] overflow-hidden text-[15px]">
+        
+        {/* OVERLAY TIREOIR SIDEBAR */}
+        {isSidebarOpen && <div className="fixed inset-0 bg-black/50 z-40" onClick={() => setIsSidebarOpen(false)} />}
+
+        {/* SIDEBAR (Tiroir universel) */}
+        {!isFocusMode && (
+          <aside className={`fixed inset-y-0 left-0 z-50 w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-col shadow-2xl transition-transform duration-300 flex ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center" style={{borderBottomColor: 'var(--theme-primary)'}}>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md" style={{backgroundColor: 'var(--theme-primary)'}}><Stethoscope className="w-6 h-6"/></div>
+                <div><h2 className="text-xl font-serif font-extrabold tracking-tight">Baz Pinochio</h2><span className="text-[10px] font-bold text-slate-500 uppercase">Noblesse Oblige</span></div>
+              </div>
+              <div className="flex gap-2">
+                 <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-800 dark:hover:text-white">{isDarkMode ? <Sun className="w-5 h-5"/> : <Moon className="w-5 h-5"/>}</button>
+                 <button onClick={() => setIsSidebarOpen(false)} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-800 dark:hover:text-white"><X className="w-5 h-5"/></button>
+              </div>
+            </div>
+
+            {!isBoss && (
+              <div className="px-6 py-3 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center border-b border-slate-100 dark:border-slate-800 cursor-pointer" onClick={()=>{setShowShop(true); setIsSidebarOpen(false);}}>
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><Target className="w-4 h-4 text-sky-500"/> {displayPoints} pts</div>
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200"><Flame className={`w-4 h-4 ${dbUser?.streak?.count > 0 ? 'text-amber-500 fill-amber-500' : 'text-slate-300'}`}/>{dbUser?.streak?.count || 0}</div>
+              </div>
+            )}
+
+            {isProprietaire && (
+              <div className="px-6 py-2 bg-slate-50 dark:bg-slate-800 text-xs border-b border-slate-200 dark:border-slate-700">
+                <select value={currentRole} onChange={e=>setViewRole(e.target.value)} className="w-full bg-transparent font-bold text-[var(--theme-primary)] dark:text-white outline-none cursor-pointer">
+                  <option value="superadmin">👑 Vue Propriétaire</option><option value="editor">📝 Vue Éditeur</option><option value="member">🎓 Vue Étudiant</option>
+                </select>
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto py-4 hide-scrollbar">
+              <div className="px-4 mb-4">
+                 <button onClick={() => navigateToTab('home', 'years')} className={`w-full flex items-center gap-3 px-4 py-3 font-bold rounded-xl text-sm ${currentTab === 'home' ? 'bg-slate-100 dark:bg-slate-800 text-[var(--theme-primary)]' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}><Home className="w-5 h-5"/> Accueil</button>
+                 <button onClick={() => navigateToTab('explore', navState === 'content' ? 'courses' : null)} className={`w-full flex items-center gap-3 px-4 py-3 font-bold rounded-xl text-sm mt-1 ${currentTab === 'explore' ? 'bg-slate-100 dark:bg-slate-800 text-[var(--theme-primary)]' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}><Book className="w-5 h-5"/> Cours</button>
+              </div>
+
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
+                <p className="px-8 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Navigation Rapide</p>
+                {structure.years.map(year => (
+                  <div key={`nav-year-${year}`} className="mb-1">
+                    <button onClick={() => setExpandedYear(expandedYear === year ? '' : year)} className="flex items-center justify-between w-full px-8 py-2 text-xs font-bold text-slate-500 uppercase hover:text-slate-800 dark:hover:text-white">{year} <ChevronDown className={`w-4 h-4 ${expandedYear === year ? 'rotate-180' : ''}`} /></button>
+                    <div className={`overflow-hidden ${expandedYear === year ? 'block' : 'hidden'}`}>
+                      {(structure.subjects[year] || []).map(sub => (
+                        <div key={`nav-sub-${year}-${sub}`}>
+                          <button onClick={() => setExpandedSubject(expandedSubject === sub ? '' : sub)} className="flex items-center justify-between w-full px-8 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><span>{sub}</span><ChevronDown className={`w-3 h-3 ${expandedSubject === sub ? 'rotate-180' : ''}`} /></button>
+                          <div className={`${expandedSubject === sub ? 'block' : 'hidden'} bg-slate-50/50 dark:bg-slate-900/50 py-1`}>
+                            {(structure.courses[sub] || []).map(crs => (
+                              <button key={`nav-crs-${year}-${sub}-${crs}`} onClick={() => { setActiveYear(year); setActiveSubject(sub); setActiveCourse(crs); setActiveTab(structure.sections[0]?.id || 'notes'); setSearchQuery(''); navigateToTab('explore', 'content'); }} className={`w-full text-left pl-12 pr-6 py-2 text-sm ${activeCourse === crs && currentTab === 'explore' && navState === 'content' ? 'font-bold border-l-4 bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 border-l-4 border-transparent hover:text-slate-800 dark:text-slate-400'}`} style={{borderLeftColor: activeCourse === crs && currentTab === 'explore' && navState === 'content' ? 'var(--theme-primary)' : 'transparent'}}>
+                                {crs} {dbUser?.completedCourses?.includes(crs) && <CheckCircle2 className="w-3 h-3 text-emerald-500 inline ml-1"/>}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2 bg-white dark:bg-slate-900">
+              <button onClick={() => navigateToTab('team')} className={`w-full flex items-center gap-3 px-4 py-3 font-bold rounded-xl text-sm ${currentTab === 'team' ? 'bg-amber-100 text-amber-800' : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700'}`}><Crown className="w-5 h-5"/> L'Équipe & Direction</button>
+              <button onClick={() => navigateToTab('community')} className={`w-full flex items-center gap-3 px-4 py-3 font-bold rounded-xl text-sm ${currentTab === 'community' ? 'bg-sky-100 text-sky-800' : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700'}`}><Users className="w-5 h-5"/> Communauté</button>
+              
+              {isEditor && <button onClick={() => {setAdminTab('content'); navigateToTab('admin');}} className="w-full flex items-center gap-3 px-4 py-3 font-bold rounded-xl text-sm text-white shadow-md relative" style={{backgroundColor: 'var(--theme-primary)'}}>
+                <Shield className="w-5 h-5"/> Espace Éditeur 
+                {reports.filter(r=>r.status==='pending').length > 0 && <span className="absolute top-3 right-4 w-2 h-2 bg-rose-500 rounded-full animate-ping"></span>}
+              </button>}
+              
+              <div className="flex items-center gap-3 px-2 pt-2 border-t border-slate-100 dark:border-slate-800 mt-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors p-1" onClick={()=>navigateToTab('profile')}>
+                {dbUser?.avatarUrl ? <img src={dbUser.avatarUrl} alt="Avatar" className="w-10 h-10 rounded-full object-cover border border-slate-200" /> : <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${getRank(dbUser?.points||0).bg} ${getRank(dbUser?.points||0).color}`}>{dbUser?.name?.charAt(0) || 'U'}</div>}
+                <div className="flex-1 overflow-hidden"><p className="truncate text-sm font-bold leading-tight">{dbUser?.name}</p><p className="text-[10px] uppercase font-bold text-slate-400">{isBoss ? 'Direction' : 'Membre'}</p></div>
+                <button onClick={(e) => { e.stopPropagation(); handleLogout(); }} className="text-slate-400 hover:text-red-500 p-2"><LogOut className="w-5 h-5"/></button>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* MAIN CONTENT */}
+        <main className={`flex-1 flex flex-col relative overflow-hidden ${isFocusMode ? 'pt-4 md:pt-12' : ''}`}>
+          
+          {/* HEADER MOBILE & DESKTOP CONTENT */}
+          {!isFocusMode && (
+            <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-4 md:px-8 py-3 md:py-6 z-30 shrink-0 shadow-sm border-b border-slate-100 dark:border-slate-800 flex flex-col gap-3 sticky top-0">
+              
+              {/* Ligne 1: Boutons & Titre */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 flex-1 overflow-hidden">
+                  
+                  {/* Bouton Hamburger (Universel) */}
+                  <button onClick={() => setIsSidebarOpen(true)} className="p-2 -ml-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl shadow-sm transition-colors shrink-0">
+                     <Menu className="w-5 h-5 md:w-6 md:h-6"/>
+                  </button>
+
+                  {/* Bouton Retour Général (Sauf Home) */}
+                  {currentTab !== 'home' && (
+                     <button onClick={handleGlobalBack} className="p-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl shadow-sm transition-colors shrink-0">
+                       <ChevronLeft className="w-5 h-5 md:w-6 md:h-6"/>
+                     </button>
+                  )}
+
+                  {/* Titre Dynamique */}
+                  <div className="flex-1 min-w-0">
+                    {currentTab === 'home' && <h1 className="text-xl md:text-2xl font-serif font-extrabold text-slate-900 dark:text-white truncate md:hidden">Accueil</h1>}
+                    {currentTab === 'explore' && <h1 className="text-lg md:text-2xl font-serif font-extrabold text-slate-900 dark:text-white truncate">{navState === 'years' ? 'Programme' : navState === 'subjects' ? activeYear : navState === 'courses' ? activeSubject : activeCourse}</h1>}
+                    {currentTab === 'community' && <h1 className="text-lg md:text-2xl font-serif font-extrabold text-slate-900 dark:text-white truncate">Communauté</h1>}
+                    {currentTab === 'profile' && <h1 className="text-lg md:text-2xl font-serif font-extrabold text-slate-900 dark:text-white truncate">Profil</h1>}
+                    {currentTab === 'team' && <h1 className="text-lg md:text-2xl font-serif font-extrabold text-slate-900 dark:text-white truncate">L'Équipe</h1>}
+                    {currentTab === 'admin' && <h1 className="text-lg md:text-2xl font-serif font-extrabold text-slate-900 dark:text-white truncate">Administration</h1>}
+                  </div>
+                </div>
+
+                {/* Actions Droite */}
+                <div className="flex items-center gap-2 shrink-0">
+                  {currentTab === 'explore' && navState === 'content' && !dbUser?.completedCourses?.includes(activeCourse) && !isBoss && (
+                     <button onClick={() => { updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', dbUser.id), { completedCourses: [...(dbUser.completedCourses || []), activeCourse] }); addPoints(50); addToast("Validé +50pts"); }} className="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg border border-emerald-200">Terminer</button>
+                  )}
+                  {/* Search Bar Desktop */}
+                  {currentTab === 'home' && (
+                     <div className="hidden md:block relative w-72">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Chercher un cours..." className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none shadow-sm" />
+                     </div>
+                  )}
+                  {/* Mode Sombre Mobile */}
+                  <button onClick={() => setIsDarkMode(!isDarkMode)} className="md:hidden p-2 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-full"><Moon className="w-4 h-4 hidden dark:block"/><Sun className="w-4 h-4 dark:hidden"/></button>
+                </div>
+              </div>
+
+              {/* Ligne 2: Sous-titres ou Tabs */}
+              {currentTab === 'explore' && navState === 'content' && (
+                 <div className="flex overflow-x-auto hide-scrollbar gap-2 mt-1">
+                   {structure.sections.map(sec => (
+                     <button key={`header-sec-${sec.id}`} onClick={() => setActiveTab(sec.id)} className={`px-5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${activeTab === sec.id ? 'text-white shadow-md' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`} style={{backgroundColor: activeTab === sec.id ? 'var(--theme-primary)' : ''}}>{sec.name}</button>
+                   ))}
+                 </div>
+              )}
+            </header>
+          )}
+
+          {/* ZONE DE SCROLL DU CONTENU */}
+          <div className={`flex-1 overflow-y-auto pb-20 md:pb-8 ${isFocusMode ? 'p-4 md:p-12' : 'p-4 md:p-8'}`}>
+            <div className="max-w-5xl mx-auto space-y-6">
+
+              {/* --- ONGLET HOME --- */}
+              {currentTab === 'home' && (
+                <>
+                   {canClaimDaily && !isProprietaire && (
+                      <div onClick={claimDailyReward} className="bg-gradient-to-r from-amber-400 to-amber-600 p-4 rounded-2xl text-white font-bold flex justify-between items-center shadow-lg active:scale-95 transition-transform cursor-pointer">
+                         <div className="flex items-center gap-3"><Gift className="w-6 h-6"/><span>Coffre du Jour dispo !</span></div>
+                         <span className="bg-white/20 px-3 py-1 rounded-lg text-xs">Ouvrir</span>
+                      </div>
+                   )}
+
+                   {/* Search Mobile */}
+                   <div className="md:hidden relative">
+                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                     <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Chercher un cours, un mot clé..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none shadow-sm" />
+                   </div>
+
+                   {searchQuery.length > 2 ? (
+                      <div className="space-y-4">
+                        <h3 className="font-bold text-sm text-slate-500 uppercase px-2">Résultats ({displayedContent.length})</h3>
+                        {displayedContent.map(item => (
+                          <div key={item.id} onClick={() => { setActiveYear(item.year); setActiveSubject(item.subject); setActiveCourse(item.course); setActiveTab(item.sectionId); setCurrentTab('explore'); setNavState('content'); setSearchQuery(''); }} className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 active:scale-95 transition-transform cursor-pointer">
+                             <p className="text-[10px] font-bold text-[var(--theme-primary)] mb-1 uppercase tracking-wider">{item.subject} &gt; {item.course}</p>
+                             <p className="font-bold text-sm line-clamp-2">{item.sectionType === 'qcm' || item.sectionType === 'flashcard' ? item.question : item.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                   ) : (
+                      <>
+                        <div className="grid grid-cols-2 gap-4">
+                           <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 relative active:scale-95 transition-transform cursor-pointer" onClick={() => setShowShop(true)}>
+                              <Target className="w-6 h-6 text-sky-500 mb-2"/>
+                              <p className="text-2xl font-black">{displayPoints}</p>
+                              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Points (Boutique)</p>
+                              <div className="absolute top-4 right-4"><ShoppingBag className="w-4 h-4 text-amber-500 opacity-50"/></div>
+                           </div>
+                           <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 active:scale-95 transition-transform cursor-pointer" onClick={() => setCurrentTab('community')}>
+                              <Trophy className="w-6 h-6 text-amber-500 mb-2"/>
+                              <p className="text-2xl font-black">{isProprietaire ? '👑' : `#${Math.max(1, rankedUsers.findIndex(u=>u.id===dbUser?.id) + 1)}`}</p>
+                              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Classement</p>
+                           </div>
+                        </div>
+
+                        <div>
+                          <h3 className="font-bold text-sm text-slate-500 uppercase px-2 mb-3">Vos Matières ({dbUser?.studyYear})</h3>
+                          <div className="space-y-3">
+                            {(structure.subjects[dbUser?.studyYear] || []).map(sub => {
+                              const progress = getSubjectProgress(sub);
+                              return (
+                                <div key={`home-sub-${sub}`} onClick={() => { setActiveYear(dbUser.studyYear); setActiveSubject(sub); setCurrentTab('explore'); setNavState('courses'); }} className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-between active:scale-95 transition-transform cursor-pointer">
+                                   <div>
+                                     <h4 className="font-bold text-base">{sub}</h4>
+                                     <p className="text-xs text-slate-500 mt-0.5">{dbUser?.completedCourses?.filter(c => (structure.courses[sub]||[]).includes(c)).length} / {(structure.courses[sub]||[]).length} cours</p>
+                                   </div>
+                                   <div className="w-10 h-10 relative">
+                                     <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
+                                       <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" className="text-slate-100 dark:text-slate-700" strokeWidth="4" />
+                                       <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--theme-primary)" strokeWidth="4" strokeDasharray={`${progress}, 100`} />
+                                     </svg>
+                                   </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      </>
+                   )}
+                </>
+              )}
+
+              {/* --- ONGLET EXPLORE --- */}
+              {currentTab === 'explore' && (
+                <>
+                   {navState === 'years' && (
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       {structure.years.map(y => <button key={`exp-year-${y}`} onClick={() => {setActiveYear(y); setNavState('subjects');}} className="p-6 bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 flex justify-between items-center text-left active:scale-95 hover:border-[var(--theme-primary)] transition-colors"><span className="font-bold text-lg">{y}</span><ChevronRight className="w-6 h-6 text-slate-400"/></button>)}
+                     </div>
+                   )}
+                   {navState === 'subjects' && (
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       {(structure.subjects[activeYear] || []).map(s => <button key={`exp-sub-${s}`} onClick={() => {setActiveSubject(s); setNavState('courses');}} className="p-6 bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 flex justify-between items-center text-left active:scale-95 hover:border-[var(--theme-primary)] transition-colors"><span className="font-bold text-lg">{s}</span><ChevronRight className="w-6 h-6 text-slate-400"/></button>)}
+                       {(structure.subjects[activeYear] || []).length === 0 && <p className="text-center text-slate-500 py-10 md:col-span-2">Aucune matière.</p>}
+                     </div>
+                   )}
+                   {navState === 'courses' && (
+                     <div className="grid gap-3">
+                       {(structure.courses[activeSubject] || []).map(c => (
+                         <button key={`exp-crs-${c}`} onClick={() => selectCourse(c)} className="p-5 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex justify-between items-center text-left text-base active:scale-95 hover:border-[var(--theme-primary)] transition-colors">
+                            <span className="flex-1 pr-4 font-medium">{c}</span>
+                            {dbUser?.completedCourses?.includes(c) ? <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0"/> : <ChevronRight className="w-5 h-5 text-slate-400 shrink-0"/>}
+                         </button>
+                       ))}
+                       {(structure.courses[activeSubject] || []).length === 0 && <p className="text-center text-slate-500 py-10">Aucun cours.</p>}
+                     </div>
+                   )}
+                   {navState === 'content' && (
+                     <>
+                        {activeSectionObj?.type === 'text' && sectionContent.length > 0 && (
+                          <div className="flex justify-end gap-1 mb-4">
+                            {isFocusMode && (
+                              <><button onClick={() => setFontSize(f => Math.max(12, f - 2))} className="p-2 text-slate-500 bg-white dark:bg-slate-800 rounded-lg shadow-sm"><Type className="w-4 h-4"/>-</button>
+                              <button onClick={() => setFontSize(f => Math.min(26, f + 2))} className="p-2 text-slate-500 bg-white dark:bg-slate-800 rounded-lg shadow-sm"><Type className="w-5 h-5"/>+</button></>
+                            )}
+                            <button onClick={() => setIsFocusMode(!isFocusMode)} className={`p-2 rounded-lg shadow-sm ${isFocusMode ? 'bg-amber-100 text-amber-700' : 'bg-white dark:bg-slate-800 text-slate-500'}`}>
+                               {isFocusMode ? <Minimize className="w-5 h-5"/> : <Maximize className="w-5 h-5"/>}
+                            </button>
+                          </div>
+                        )}
+
+                        {sectionContent.length === 0 ? <div className="py-20 text-center text-slate-400"><FileText className="w-16 h-16 mx-auto mb-4 opacity-50"/><p>Contenu vide pour l'instant.</p></div> : 
+                          sectionContent.map(item => (
+                            <div key={item.id} className="bg-white dark:bg-slate-800 p-6 md:p-10 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 relative group mb-6">
+                               <div className="flex justify-between items-start mb-6">
+                                  <span className="bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 px-4 py-1.5 rounded-full text-xs font-bold shadow-inner">📝 {item.authorName || 'Anonyme'}</span>
+                                  <div className="flex gap-2">
+                                    {/* Action Signalement connectée */}
+                                    <button onClick={() => {setReportDialog({id: item.id, course: item.course}); setReportMessage('');}} className="p-2 text-slate-400 hover:text-amber-500 bg-slate-50 dark:bg-slate-900 rounded-full"><Flag className="w-4 h-4"/></button>
+                                    {(isBoss || (isEditor && activeYear === dbUser?.studyYear)) && <button onClick={() => askConfirm('Supprimer ?', () => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'content', item.id)))} className="p-2 text-slate-400 hover:text-red-500 bg-slate-50 dark:bg-slate-900 rounded-full md:opacity-0 md:group-hover:opacity-100 transition-opacity"><Trash2 className="w-4 h-4"/></button>}
+                                  </div>
+                               </div>
+
+                               {item.sectionType === 'text' && <div className="font-serif leading-relaxed whitespace-pre-wrap" style={{fontSize: `${fontSize}px`}}>{item.text}</div>}
+                               
+                               {item.sectionType === 'flashcard' && (
+                                 <div className="text-center py-6 md:py-10"><p className="text-xl md:text-2xl font-bold mb-8">{item.question}</p><div className="p-6 bg-slate-50 dark:bg-slate-900 rounded-2xl text-base md:text-lg inline-block border border-slate-100 dark:border-slate-700 text-left whitespace-pre-wrap max-w-full">{item.answer}</div></div>
+                               )}
+
+                               {item.sectionType === 'qcm' && (
+                                 <div>
+                                   <p className="font-bold mb-6 text-lg">{item.question}</p>
+                                   <div className="grid gap-3">{(item.options || []).map((opt, i) => <div key={`qcm-opt-${i}`} className={`p-5 rounded-2xl text-base border-2 ${i === item.correctOption ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-900 dark:text-emerald-400 font-bold' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}>{opt} {i === item.correctOption && <CheckCircle2 className="inline ml-2 w-5 h-5 text-emerald-500"/>}</div>)}</div>
+                                 </div>
+                               )}
+                            </div>
+                          ))
+                        }
+                        
+                        {activeSectionObj?.type === 'text' && sectionContent.length > 0 && !isFocusMode && (
+                           <div className="mt-8 bg-amber-50 dark:bg-amber-900/10 p-6 md:p-8 rounded-3xl border border-amber-200 dark:border-amber-800">
+                              <div className="flex items-center gap-2 mb-4 text-amber-800 dark:text-amber-400 font-bold"><PenTool className="w-5 h-5"/> Vos Notes Personnelles</div>
+                              <textarea value={personalNote} onChange={e => { setPersonalNote(e.target.value); setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'personalNotes', dbUser.id), { [activeCourse]: e.target.value }, { merge: true }); }} placeholder="Mnémoniques, résumés secrets..." className="w-full h-32 md:h-40 p-4 md:p-5 bg-white/60 dark:bg-slate-900/60 border border-amber-200 dark:border-amber-700 rounded-2xl outline-none" />
+                           </div>
+                        )}
+                     </>
+                   )}
+                </>
+              )}
+
+              {/* --- ONGLET COMMUNITY --- */}
+              {currentTab === 'community' && (
+                <>
+                   <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-4">
+                     <button onClick={() => setActiveTab('leaderboard')} className={`flex-1 py-2.5 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab !== 'comments' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500'}`}>🏆 Classement {isBoss?'(Tous)':'(Ton Année)'}</button>
+                     <button onClick={() => setActiveTab('comments')} className={`flex-1 py-2.5 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab === 'comments' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500'}`}>💬 Discussion</button>
+                   </div>
+
+                   {activeTab !== 'comments' ? (
+                      <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden">
+                         <div className="p-5 md:p-6 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center"><h3 className="font-serif font-bold text-lg md:text-xl">Top {isBoss ? 'Global' : dbUser?.studyYear}</h3><Trophy className="w-6 h-6 text-amber-500"/></div>
+                         <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                           {rankedUsers.slice(0, 50).map((u, i) => (
+                             <div key={`rank-${u.id}`} className={`flex items-center gap-3 md:gap-4 p-4 md:p-5 ${u.id === dbUser?.id ? 'bg-sky-50 dark:bg-sky-900/20' : ''}`}>
+                               <span className={`font-black w-6 md:w-8 text-center text-sm md:text-lg ${i===0?'text-amber-400':i===1?'text-slate-400':i===2?'text-amber-700':'text-slate-400'}`}>{i+1}</span>
+                               <div className="flex-1 overflow-hidden">
+                                 <p className={`font-bold text-sm md:text-base truncate flex items-center gap-1 ${hasActiveItem(u, 'vip_name') ? 'text-fuchsia-600 dark:text-fuchsia-400' : ''}`}>
+                                   {u.name} 
+                                   {i===0 && <Crown className="w-4 h-4 text-amber-500"/>}
+                                   {hasActiveItem(u, 'badge_star') && i !== 0 && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400"/>}
+                                 </p>
+                                 <p className="text-[10px] md:text-xs text-slate-500 truncate">{u.university} {isBoss && `• ${u.studyYear}`}</p>
+                               </div>
+                               <span className="font-black text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-slate-700 px-3 py-1.5 rounded-lg text-xs md:text-sm">{u.points || 0}</span>
+                             </div>
+                           ))}
+                           {rankedUsers.length === 0 && <p className="p-10 text-center text-slate-500 font-medium">Le classement est vide pour cette année.</p>}
+                         </div>
+                      </div>
+                   ) : (
+                      <div className="flex flex-col h-[calc(100vh-220px)] md:h-[calc(100vh-260px)] bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden shadow-sm">
+                        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 md:space-y-6 bg-slate-50 dark:bg-slate-900/50">
+                          {comments.length === 0 ? <p className="text-center text-slate-400 text-sm py-10">Aucun message. Lancez la discussion !</p> : comments.map(c => {
+                             const isMe = c.userId === dbUser?.id;
+                             const authorObj = dbUsers.find(u => u.id === c.userId);
+                             const isVip = hasActiveItem(authorObj, 'vip_name');
+                             return (
+                               <div key={`com-${c.id}`} className={`flex flex-col max-w-[85%] md:max-w-[70%] ${isMe ? 'ml-auto items-end' : 'mr-auto items-start'}`}>
+                                 <span className={`text-[10px] font-bold mb-1 mx-2 ${isVip ? 'text-fuchsia-500' : 'text-slate-400'}`}>
+                                    {c.userName} {isVip && '💎'}
+                                 </span>
+                                 <div className={`p-3 md:p-4 rounded-2xl text-sm md:text-base shadow-sm ${isMe ? 'bg-slate-900 text-white rounded-br-sm' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-bl-sm'}`}>{c.text}</div>
+                               </div>
+                             );
+                          })}
+                        </div>
+                        <form onSubmit={async (e) => { e.preventDefault(); if(!formData.answer.trim()) return; await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'comments'), {userId: dbUser.id, userName: dbUser.name, text: formData.answer, createdAt: Date.now()}); setFormData({...formData, answer: ''}); }} className="p-3 md:p-4 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 flex gap-2 md:gap-3">
+                          <input type="text" value={formData.answer} onChange={e=>setFormData({...formData, answer: e.target.value})} placeholder="Votre message..." className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-slate-400" />
+                          <button type="submit" disabled={!formData.answer.trim()} className="bg-slate-900 text-white p-3 md:px-6 rounded-xl disabled:opacity-50 font-bold flex items-center justify-center transition-transform active:scale-95"><Send className="w-5 h-5"/></button>
+                        </form>
+                      </div>
+                   )}
+                </>
+              )}
+
+              {/* --- ONGLET PROFILE --- */}
+              {currentTab === 'profile' && (
+                 <>
+                    <div className="bg-white dark:bg-slate-800 p-8 md:p-12 rounded-[3rem] shadow-sm border border-slate-100 dark:border-slate-700 text-center relative overflow-hidden">
+                       <div className="absolute top-0 right-0 p-6 opacity-5"><Award className="w-48 h-48"/></div>
+                       
+                       <div className="relative inline-block mb-6 cursor-pointer group" onClick={() => fileInputRef.current?.click()}>
+                         <input type="file" ref={fileInputRef} onChange={handleAvatarUpload} accept="image/*" className="hidden" />
+                         {dbUser?.avatarUrl ? <img src={dbUser.avatarUrl} className="w-28 h-28 md:w-36 md:h-36 rounded-full object-cover border-4 mx-auto shadow-xl" style={{borderColor: 'var(--theme-primary)'}} alt=""/> : <div className={`w-28 h-28 md:w-36 md:h-36 rounded-full border-4 mx-auto flex items-center justify-center text-5xl font-black shadow-xl ${getRank(dbUser?.points||0).bg} ${getRank(dbUser?.points||0).color}`} style={{borderColor: 'var(--theme-primary)'}}>{dbUser?.name?.charAt(0)}</div>}
+                         <div className="absolute bottom-0 right-0 bg-slate-900 text-white p-3 rounded-full shadow-lg group-hover:scale-110 transition-transform"><Camera className="w-5 h-5"/></div>
+                         {hasActiveItem(dbUser, 'badge_star') && <div className="absolute -top-3 -right-3 bg-amber-400 p-1.5 rounded-full shadow-lg"><Star className="w-8 h-8 text-white fill-white"/></div>}
+                       </div>
+                       
+                       <h2 className={`text-3xl md:text-4xl font-serif font-black ${hasActiveItem(dbUser, 'vip_name') ? 'text-fuchsia-600 dark:text-fuchsia-400' : ''}`}>{dbUser?.name}</h2>
+                       <p className="text-sm text-slate-500 font-bold mt-2">{dbUser?.university}</p>
+                       <p className="text-sm text-slate-500">{dbUser?.studyYear}</p>
+
+                       <div className="flex justify-center gap-3 mt-8">
+                          <div className="px-6 py-3 bg-slate-50 dark:bg-slate-900 rounded-2xl text-center min-w-[100px]"><p className="text-2xl font-black text-sky-500">{displayPoints}</p><p className="text-[10px] font-bold uppercase text-slate-400">Points</p></div>
+                          <div className="px-6 py-3 bg-amber-50 dark:bg-amber-900/30 rounded-2xl text-center border border-amber-100 dark:border-amber-800 min-w-[100px]"><p className="text-2xl font-black text-amber-500">{dbUser?.streak?.count || 0}</p><p className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-500">Série</p></div>
+                       </div>
+                       
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+                         <button onClick={() => setShowShop(true)} className="py-4 bg-amber-100 text-amber-800 rounded-xl text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"><ShoppingBag className="w-5 h-5"/> Ouvrir la Boutique</button>
+                         <button onClick={handleLogout} className="py-4 bg-red-50 text-red-600 rounded-xl text-base font-bold border border-red-100 active:scale-95 transition-transform md:hidden">Déconnexion</button>
+                       </div>
+                    </div>
+
+                    <div>
+                       <h3 className="font-bold text-sm text-slate-500 uppercase px-2 mb-4">Progression Détaillée</h3>
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {(structure.subjects[dbUser?.studyYear] || []).map(sub => {
+                            const progress = getSubjectProgress(sub);
+                            return (
+                              <div key={`prog-${sub}`} className="bg-white dark:bg-slate-800 p-5 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center gap-5">
+                                 <div className="relative w-16 h-16 shrink-0">
+                                   <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
+                                     <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" className="text-slate-100 dark:text-slate-700" strokeWidth="4" />
+                                     <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--theme-primary)" strokeWidth="4" strokeDasharray={`${progress}, 100`} strokeLinecap="round" />
+                                   </svg>
+                                   <div className="absolute inset-0 flex items-center justify-center font-bold text-[11px]">{progress}%</div>
+                                 </div>
+                                 <div>
+                                   <h4 className="font-bold text-base">{sub}</h4>
+                                   <p className="text-xs text-slate-500 font-medium mt-1">{dbUser?.completedCourses?.filter(c => (structure.courses[sub]||[]).includes(c)).length} / {(structure.courses[sub]||[]).length} leçons</p>
+                                 </div>
+                              </div>
+                            )
+                          })}
+                       </div>
+                    </div>
+                 </>
+              )}
+
+              {/* --- ONGLET EQUIPE & CREDITS --- */}
+              {currentTab === 'team' && (
+                 <>
+                    {/* CRÉDITS: FONDATION */}
+                    <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-8 md:p-12 rounded-[3rem] shadow-xl text-center text-white relative overflow-hidden mb-10">
+                       <Sparkles className="absolute top-10 left-10 w-12 h-12 text-amber-400 opacity-20" />
+                       <Crown className="absolute bottom-10 right-10 w-32 h-32 text-white opacity-5" />
+                       
+                       <h2 className="text-3xl md:text-5xl font-serif font-black mb-3">Crédits</h2>
+                       <p className="text-slate-300 font-medium mb-10 text-sm md:text-base">Les esprits derrière Baz Pinochio.</p>
+                       
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 max-w-4xl mx-auto">
+                          {founders.map(member => (
+                            <div key={`found-${member.id}`} className="bg-white/10 backdrop-blur-sm p-6 md:p-8 rounded-3xl border border-white/20 flex flex-col items-center">
+                               {member.avatarUrl ? <img src={member.avatarUrl} className="w-20 h-20 md:w-28 md:h-28 rounded-full object-cover border-4 border-amber-400 shadow-lg" alt=""/> : <div className="w-20 h-20 md:w-28 md:h-28 bg-white text-slate-900 rounded-full flex items-center justify-center text-3xl font-black mb-4 shadow-lg">{member.name.charAt(0)}</div>}
+                               <h3 className="text-xl md:text-2xl font-bold mt-4">{member.name}</h3>
+                               <span className={`inline-block mt-2 px-4 py-1 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest ${member.role === 'superadmin' ? 'bg-amber-400 text-amber-900' : 'bg-slate-200 text-slate-800'}`}>{member.role === 'superadmin' ? 'Fondateur' : 'Co-Propriétaire'}</span>
+                               <p className="text-xs text-slate-300 mt-3">{member.university}</p>
+                            </div>
+                          ))}
+                       </div>
+                    </div>
+
+                    {/* DIRECTION DE L'ANNÉE */}
+                    <div>
+                       <h3 className="font-serif font-black text-2xl text-center mb-2">Direction de l'Année</h3>
+                       <p className="text-center text-slate-500 text-sm mb-8">Les éditeurs qui s'assurent de la qualité de vos cours ({dbUser?.studyYear}).</p>
+                       
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {[...founders, ...myEditors].map((member, i) => (
+                            <div key={`dir-${member.id}-${i}`} className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center gap-4">
+                               {member.avatarUrl ? <img src={member.avatarUrl} className="w-14 h-14 rounded-full object-cover border-2" style={{borderColor: 'var(--theme-primary)'}} alt=""/> : <div className="w-14 h-14 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-white rounded-full flex items-center justify-center text-lg font-black">{member.name.charAt(0)}</div>}
+                               <div>
+                                 <h4 className="font-bold text-base">{member.name}</h4>
+                                 <span className={`inline-block mt-1 px-3 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${member.role === 'superadmin' ? 'bg-amber-100 text-amber-800' : member.role === 'co_owner' ? 'bg-sky-100 text-sky-800' : 'bg-indigo-100 text-indigo-800'}`}>
+                                    {member.role === 'superadmin' ? 'Fondateur' : member.role === 'co_owner' ? 'Co-Propriétaire' : 'Éditeur Scientifique'}
+                                 </span>
+                               </div>
+                            </div>
+                          ))}
+                          {myEditors.length === 0 && <p className="text-slate-500 text-sm text-center col-span-full py-6">Aucun éditeur spécifiquement assigné à cette année pour le moment.</p>}
+                       </div>
+                    </div>
+                 </>
+              )}
+
+              {/* --- ONGLET ADMIN --- */}
+              {currentTab === 'admin' && isEditor && (
+                 <div className="space-y-6">
+                    {/* Navigation Admin */}
+                    <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2">
+                       <button onClick={() => setAdminTab('content')} className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold whitespace-nowrap transition-colors shadow-sm ${adminTab === 'content' ? 'text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}`} style={{backgroundColor: adminTab === 'content' ? 'var(--theme-primary)' : ''}}>Éditeur de Cours</button>
+                       {isBoss && <button onClick={() => setAdminTab('structure')} className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold whitespace-nowrap transition-colors shadow-sm ${adminTab === 'structure' ? 'text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}`} style={{backgroundColor: adminTab === 'structure' ? 'var(--theme-primary)' : ''}}>Programme</button>}
+                       <button onClick={() => setAdminTab('reports')} className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold whitespace-nowrap transition-colors shadow-sm flex items-center gap-1.5 ${adminTab === 'reports' ? 'text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}`} style={{backgroundColor: adminTab === 'reports' ? 'var(--theme-primary)' : ''}}>Alertes {reports.filter(r=>r.status==='pending').length>0 && <span className="bg-rose-500 text-white px-2 py-0.5 rounded-full text-[10px]">{reports.filter(r=>r.status==='pending').length}</span>}</button>
+                       {isBoss && <button onClick={() => setAdminTab('users')} className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold whitespace-nowrap transition-colors shadow-sm ${adminTab === 'users' ? 'text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}`} style={{backgroundColor: adminTab === 'users' ? 'var(--theme-primary)' : ''}}>Membres & Rôles</button>}
+                       {isProprietaire && <button onClick={() => setAdminTab('settings')} className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold whitespace-nowrap transition-colors shadow-sm ${adminTab === 'settings' ? 'text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}`} style={{backgroundColor: adminTab === 'settings' ? 'var(--theme-primary)' : ''}}>Système & Thèmes</button>}
+                    </div>
+
+                    {/* CONTENT ADMIN (EDITION) */}
+                    {adminTab === 'content' && (
+                       <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 p-6 md:p-8">
+                          
+                          {/* SÉLECTION DE LA CIBLE */}
+                          <div className="bg-slate-50 dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 mb-8">
+                             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-4">
+                               <div>
+                                  <p className="text-[10px] font-bold uppercase text-slate-500 tracking-widest mb-1">Cible de Publication</p>
+                                  <h3 className="text-lg md:text-xl font-bold">{adminCourse || '⚠️ Aucun cours sélectionné'}</h3>
+                               </div>
+                               <div className="flex bg-slate-200 dark:bg-slate-700 rounded-xl p-1 shrink-0 w-max">
+                                 <button onClick={() => setIsBulkMode(false)} className={`px-4 py-2 rounded-lg text-xs font-bold ${!isBulkMode ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}>Manuelle</button>
+                                 <button onClick={() => setIsBulkMode(true)} className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 ${isBulkMode ? 'bg-indigo-500 text-white shadow-sm' : 'text-slate-500'}`}><Zap className="w-4 h-4"/> IA/Import</button>
+                               </div>
+                             </div>
+
+                             {/* Menus Déroulants Ciblage */}
+                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                 <select value={adminYear} onChange={e => {setAdminYear(e.target.value); setAdminSubject(''); setAdminCourse('');}} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 outline-none text-sm">
+                                     <option value="">Sélectionner une Année</option>
+                                     {structure.years.map(y => <option key={`opt-y-${y}`} value={y}>{y}</option>)}
+                                 </select>
+                                 <select value={adminSubject} onChange={e => {setAdminSubject(e.target.value); setAdminCourse('');}} disabled={!adminYear} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 outline-none text-sm">
+                                     <option value="">Sélectionner une Matière</option>
+                                     {(structure.subjects[adminYear] || []).map(s => <option key={`opt-s-${s}`} value={s}>{s}</option>)}
+                                 </select>
+                                 <select value={adminCourse} onChange={e => setAdminCourse(e.target.value)} disabled={!adminSubject} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 outline-none text-sm">
+                                     <option value="">Sélectionner un Cours</option>
+                                     {(structure.courses[adminSubject] || []).map(c => <option key={`opt-c-${c}`} value={c}>{c}</option>)}
+                                 </select>
+                             </div>
+                             
+                             {/* Validation Permission Éditeur */}
+                             {adminCourse && !canEditAdminCourse && (
+                               <div className="mt-4 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm font-bold flex items-center gap-2">
+                                 <Ban className="w-5 h-5 shrink-0"/> Vous n'avez l'autorisation d'éditer que les cours de : {dbUser.studyYear}.
+                               </div>
+                             )}
+                          </div>
+
+                          {/* PUBLICATION REELLE */}
+                          {adminCourse && canEditAdminCourse && (
+                             <>
+                                <div className="flex gap-2 mb-6 overflow-x-auto hide-scrollbar">
+                                  {structure.sections.map(sec => <button key={`btn-sec-${sec.id}`} onClick={() => setNewSectionType(sec.id)} className={`px-5 py-2.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${newSectionType === sec.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white dark:bg-slate-800 text-slate-600 hover:bg-slate-50 border-slate-200 dark:border-slate-700'}`}>{sec.name}</button>)}
+                                </div>
+
+                                {isBulkMode ? (
+                                   <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 p-6 rounded-3xl space-y-4">
+                                      <p className="text-xs font-mono bg-white/50 p-3 rounded-lg text-indigo-700">Format {structure.sections.find(s=>s.id===newSectionType)?.type}: Q: ... R: ... ou Q: ... - Opt1 - Opt2 (VRAI)</p>
+                                      <textarea value={bulkText} onChange={e=>setBulkText(e.target.value)} placeholder="Collez le texte brut ici..." className="w-full h-48 p-4 rounded-xl border border-indigo-200 outline-none text-sm" />
+                                      <button className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-md flex justify-center gap-2" onClick={()=>addToast("Utilise l'interface PC pour les gros imports", "error")}><Zap className="w-4 h-4"/> Importer (Test)</button>
+                                   </div>
+                                ) : (
+                                   <form onSubmit={handlePublishContent} className="space-y-5">
+                                     {structure.sections.find(s => s.id === newSectionType)?.type === 'text' && <textarea required value={editorForm.text} onChange={e=>setEditorForm({...editorForm, text: e.target.value})} placeholder="Contenu structuré du cours..." className="w-full h-48 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-sm" />}
+                                     
+                                     {structure.sections.find(s => s.id === newSectionType)?.type === 'flashcard' && <><textarea required value={editorForm.question} onChange={e=>setEditorForm({...editorForm, question: e.target.value})} placeholder="Question" className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-sm h-24"/><textarea required value={editorForm.answer} onChange={e=>setEditorForm({...editorForm, answer: e.target.value})} placeholder="Réponse" className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-sm h-24"/></>}
+                                     
+                                     {structure.sections.find(s => s.id === newSectionType)?.type === 'qcm' && <><input required value={editorForm.question} onChange={e=>setEditorForm({...editorForm, question: e.target.value})} placeholder="Question du QCM" className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-sm"/><input required value={editorForm.options} onChange={e=>setEditorForm({...editorForm, options: e.target.value})} placeholder="Options séparées par des virgules (Option A, Option B...)" className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-sm"/><input type="number" min="0" required value={editorForm.correctOption} onChange={e=>setEditorForm({...editorForm, correctOption: e.target.value})} placeholder="Numéro de la bonne réponse (0 pour la première, 1 pour la 2ème...)" className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-sm"/></>}
+                                     
+                                     <button type="submit" className="w-full py-4 text-white font-bold rounded-xl shadow-md transition-transform active:scale-95" style={{backgroundColor: 'var(--theme-primary)'}}>Publier et Sauvegarder</button>
+                                   </form>
+                                )}
+                             </>
+                          )}
+                       </div>
+                    )}
+
+                    {/* AJOUT DE COURS ET MATIÈRES (PROGRAMME) */}
+                    {adminTab === 'structure' && isBoss && (
+                       <div className="space-y-6">
+                           {/* Ajouter une Matière */}
+                           <div className="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700">
+                               <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><FolderPlus className="w-5 h-5 text-[var(--theme-primary)]"/> Créer une nouvelle Matière</h3>
+                               <div className="flex flex-col md:flex-row gap-4">
+                                   <select value={newSubj.year} onChange={e => setNewSubj({...newSubj, year: e.target.value})} className="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 outline-none">
+                                       <option value="">1. Choisir l'Année</option>
+                                       {structure.years.map(y => <option key={`add-subj-y-${y}`} value={y}>{y}</option>)}
+                                   </select>
+                                   <input type="text" value={newSubj.name} onChange={e => setNewSubj({...newSubj, name: e.target.value})} placeholder="2. Nom de la matière (ex: Biochimie)" className="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 outline-none" />
+                                   <button onClick={handleAddSubject} className="px-6 py-3 bg-[var(--theme-primary)] text-white font-bold rounded-xl shadow-md transition-transform active:scale-95">Ajouter</button>
+                               </div>
+                           </div>
+
+                           {/* Ajouter un Cours */}
+                           <div className="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700">
+                               <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><FilePlus className="w-5 h-5 text-[var(--theme-primary)]"/> Créer un nouveau Cours</h3>
+                               <div className="flex flex-col md:flex-row gap-4">
+                                   <select value={newCrs.subject} onChange={e => setNewCrs({...newCrs, subject: e.target.value})} className="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 outline-none">
+                                       <option value="">1. Choisir la Matière</option>
+                                       {Object.keys(structure.subjects).map(y => 
+                                           (structure.subjects[y] || []).map(s => <option key={`add-crs-s-${s}`} value={s}>{s} ({y})</option>)
+                                       )}
+                                   </select>
+                                   <input type="text" value={newCrs.name} onChange={e => setNewCrs({...newCrs, name: e.target.value})} placeholder="2. Titre du cours (ex: Glucides)" className="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 outline-none" />
+                                   <button onClick={handleAddCourse} className="px-6 py-3 bg-[var(--theme-primary)] text-white font-bold rounded-xl shadow-md transition-transform active:scale-95">Ajouter</button>
+                               </div>
+                           </div>
+                       </div>
+                    )}
+
+                    {/* ALERTES (REPORTS) */}
+                    {adminTab === 'reports' && (
+                       <div className="space-y-4">
+                         {reports.filter(r=>r.status==='pending').length === 0 ? <p className="text-center text-slate-500 py-10 bg-white dark:bg-slate-800 rounded-3xl">Aucune alerte à traiter. Bravo !</p> : reports.filter(r=>r.status==='pending').map(r => (
+                           <div key={`rep-${r.id}`} className="p-5 md:p-6 bg-white dark:bg-slate-800 rounded-3xl border border-rose-200 shadow-sm relative">
+                              <span className="absolute top-4 right-4 bg-rose-100 text-rose-700 px-2 py-1 rounded text-[10px] font-bold">Alerte</span>
+                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Signalé par : {r.reporterName || 'Anonyme'}</p>
+                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Dans : {r.course}</p>
+                              <p className="text-sm md:text-base font-medium mb-5 bg-rose-50 dark:bg-rose-900/10 p-4 rounded-xl text-rose-900 dark:text-rose-200">"{r.message}"</p>
+                              <div className="flex gap-2">
+                                 <button onClick={() => updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'reports', r.id), {status: 'resolved'})} className="flex-1 py-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-xl text-xs md:text-sm font-bold transition-colors">Marquer Corrigé</button>
+                                 <button onClick={() => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'reports', r.id))} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs md:text-sm font-bold transition-colors">Ignorer (Supprimer)</button>
+                              </div>
+                           </div>
+                         ))}
+                       </div>
+                    )}
+
+                    {/* USERS (BOSS ONLY) */}
+                    {adminTab === 'users' && isBoss && (
+                       <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 shadow-sm overflow-x-auto">
+                          <table className="w-full text-left text-sm min-w-[600px]">
+                             <thead className="border-b border-slate-200"><tr><th className="pb-3">Utilisateur</th><th className="pb-3">Année</th><th className="pb-3">Rôle</th></tr></thead>
+                             <tbody>
+                               {dbUsers.map(u => (
+                                 <tr key={`user-${u.id}`} className="border-b border-slate-100 last:border-0">
+                                   <td className="py-3 font-bold">{u.name}</td>
+                                   <td className="py-3 text-slate-500">{u.studyYear}</td>
+                                   <td className="py-3">
+                                      {isProprietaire && u.id !== dbUser.id ? (
+                                        <select value={u.role} onChange={e => updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', u.id), {role: e.target.value})} className="p-2 border rounded-lg bg-slate-50 text-xs font-bold outline-none cursor-pointer">
+                                          <option value="member">Membre</option>
+                                          <option value="editor">Éditeur</option>
+                                          <option value="co_owner">Co-Propriétaire</option>
+                                        </select>
+                                      ) : (
+                                        <span className="text-xs font-bold px-2 py-1 rounded bg-slate-100">{u.role}</span>
+                                      )}
+                                   </td>
+                                 </tr>
+                               ))}
+                             </tbody>
+                          </table>
+                       </div>
+                    )}
+
+                    {/* SETTINGS (BOSS ONLY) */}
+                    {adminTab === 'settings' && isProprietaire && (
+                       <div className="space-y-6">
+                          <div className="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+                             <h3 className="font-bold text-base mb-6 flex items-center gap-2"><Palette className="w-5 h-5 text-slate-400"/> Thème Global (Pour tous)</h3>
+                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                               {THEMES.map(t => (
+                                 <button key={`theme-${t.id}`} onClick={() => updateSettings({ theme: t.id })} className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all ${structure.theme === t.id ? 'border-slate-800 shadow-md scale-105' : 'border-slate-100 hover:border-slate-300'}`}>
+                                   <div className="w-8 h-8 rounded-full shadow-inner border border-slate-200" style={{backgroundColor: t.primary}}></div><span className="text-xs font-bold">{t.name}</span>
+                                 </button>
+                               ))}
+                             </div>
+                          </div>
+                          <div className="bg-amber-50 dark:bg-amber-900/20 p-6 md:p-8 rounded-3xl border border-amber-200">
+                             <h3 className="font-bold text-base text-amber-900 mb-2">Mode Maintenance</h3>
+                             <p className="text-xs text-amber-700 mb-6">Bloque l'accès aux étudiants. Seule la direction (vous et les co-propriétaires) y aura accès.</p>
+                             <button onClick={() => updateSettings({ isMaintenanceMode: !structure.isMaintenanceMode })} className={`w-full md:w-auto px-8 py-4 font-bold rounded-xl text-sm shadow-md transition-transform active:scale-95 ${structure.isMaintenanceMode ? 'bg-red-600 text-white' : 'bg-amber-600 text-white'}`}>{structure.isMaintenanceMode ? '🔴 Désactiver Maintenance (Ouvrir)' : '⚠️ Activer Maintenance (Fermer)'}</button>
+                          </div>
+                       </div>
+                    )}
+                 </div>
+              )}
+
+            </div>
+          </div>
+
+        </main>
+
+        {/* BOTTOM NAVIGATION BAR MOBILE */}
+        {!isFocusMode && (
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-around p-2 pb-safe z-30 shadow-[0_-4px_10px_-1px_rgba(0,0,0,0.05)]">
+             <button onClick={() => navigateToTab('home', 'years')} className={`flex flex-col items-center p-2 rounded-xl min-w-[60px] ${currentTab === 'home' ? 'text-[var(--theme-primary)]' : 'text-slate-400'}`}><Home className="w-6 h-6 mb-1"/><span className="text-[10px] font-bold">Accueil</span></button>
+             <button onClick={() => navigateToTab('explore', navState === 'content' ? 'courses' : null)} className={`flex flex-col items-center p-2 rounded-xl min-w-[60px] ${currentTab === 'explore' ? 'text-[var(--theme-primary)]' : 'text-slate-400'}`}><Book className="w-6 h-6 mb-1"/><span className="text-[10px] font-bold">Cours</span></button>
+             <button onClick={() => navigateToTab('community')} className={`flex flex-col items-center p-2 rounded-xl min-w-[60px] ${currentTab === 'community' ? 'text-[var(--theme-primary)]' : 'text-slate-400'}`}><MessagesSquare className="w-6 h-6 mb-1"/><span className="text-[10px] font-bold">Forum</span></button>
+             <button onClick={() => navigateToTab('profile')} className={`flex flex-col items-center p-2 rounded-xl min-w-[60px] ${currentTab === 'profile' ? 'text-[var(--theme-primary)]' : 'text-slate-400'}`}>
+                {dbUser?.avatarUrl ? <img src={dbUser.avatarUrl} className="w-6 h-6 rounded-full object-cover mb-1 border-2" style={{borderColor: currentTab === 'profile' ? 'var(--theme-primary)' : 'transparent'}} alt=""/> : <User className="w-6 h-6 mb-1"/>}
+                <span className="text-[10px] font-bold">Profil</span>
+             </button>
+          </nav>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+// Initialisation de React 18
+const root = createRoot(document.getElementById('root'));
+root.render(<App />);
+
+    </script>
+</body>
+</html>
